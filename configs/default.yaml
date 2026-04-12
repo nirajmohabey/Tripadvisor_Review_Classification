@@ -1,0 +1,77 @@
+# Review Intelligence System — default configuration
+# All paths are relative to the repository root unless absolute.
+
+project:
+  name: review_intelligence_system
+  random_seed: 42
+
+paths:
+  data_dir: data
+  models_dir: models
+  outputs_dir: outputs
+  sample_dataset: data/sample_reviews.csv
+
+ingestion:
+  text_column: text
+  label_column: label
+  id_column: review_id
+  date_column: review_date
+  category_column: category
+
+preprocess:
+  lowercase: true
+  strip_html: true
+  collapse_whitespace: true
+  min_token_length: 2
+
+split:
+  test_size: 0.15
+  val_size: 0.15
+  stratify: true
+
+models:
+  baseline:
+    name: count_lr
+    vectorizer:
+      type: count
+      max_features: 8000
+      ngram_range: [1, 2]
+      min_df: 1
+      max_df: 0.95
+    classifier:
+      type: logistic_regression
+      C: 2.0
+      max_iter: 2000
+      class_weight: balanced
+
+  improved:
+    name: tfidf_lr
+    vectorizer:
+      type: tfidf
+      max_features: 12000
+      ngram_range: [1, 2]
+      min_df: 2
+      max_df: 0.9
+      sublinear_tf: true
+    classifier:
+      type: logistic_regression
+      C: 1.5
+      max_iter: 3000
+      class_weight: balanced
+
+evaluation:
+  average: weighted
+  labels: [0, 1, 2]
+  label_names:
+    0: negative
+    1: neutral
+    2: positive
+
+insights:
+  top_k_terms: 25
+  top_k_ngrams: 15
+  ngram_range_insight: [2, 3]
+
+api:
+  host: 127.0.0.1
+  port: 8000

@@ -1,0 +1,51 @@
+review_id,text,label,review_date,category
+r001,The room was spotless and the bed incredibly comfortable. Best sleep in months.,2,2024-01-08,Room
+r002,Front desk staff were rude and ignored us for twenty minutes at check-in.,0,2024-01-09,Service
+r003,Breakfast was fine. Nothing special but adequate for a business trip.,1,2024-01-10,Food
+r004,WiFi dropped constantly; could not join video calls from the room.,0,2024-01-11,Room
+r005,Location is perfect—two blocks from the conference center and quiet at night.,2,2024-01-12,Location
+r006,The pool was closed without notice. Disappointing for a family vacation.,0,2024-01-13,Room
+r007,Concierge recommendations were spot on; great local restaurants.,2,2024-01-14,Service
+r008,Room service arrived cold and an hour late.,0,2024-01-15,Food
+r009,Neutral experience overall. Clean hotel with average amenities.,1,2024-01-16,Room
+r010,Housekeeping skipped our room one day; had to call twice for towels.,0,2024-01-17,Service
+r011,Amazing rooftop bar with skyline views. Will return next year.,2,2024-01-18,Food
+r012,AC unit rattled all night; maintenance could not fix it during our stay.,0,2024-01-19,Room
+r013,Check-out was smooth and they stored our bags for free.,2,2024-01-20,Service
+r014,The restaurant menu is limited and overpriced for the quality served.,0,2024-01-21,Food
+r015,Short walk to metro and parks. Ideal for tourists.,2,2024-01-22,Location
+r016,It was okay. Met expectations for a three-star property.,1,2024-01-23,Room
+r017,Spa staff were professional; massage was relaxing and well priced.,2,2024-01-24,Service
+r018,Thin walls; heard neighbors until late. Ear plugs recommended.,0,2024-01-25,Room
+r019,Complimentary coffee in the lobby was a nice touch every morning.,2,2024-01-26,Food
+r020,Parking fees were excessive and the garage was poorly lit.,0,2024-01-27,Location
+r021,Average breakfast buffet. Eggs were dry but fruit was fresh.,1,2024-02-01,Food
+r022,Staff remembered our anniversary and sent champagne to the room.,2,2024-02-02,Service
+r023,Bathroom had mold in the shower corners. Unacceptable at this price.,0,2024-02-03,Room
+r024,Easy access to airport shuttle every thirty minutes.,2,2024-02-04,Location
+r025,Neither great nor terrible. Convenient for one night.,1,2024-02-05,Room
+r026,The gym had modern equipment and was never crowded.,2,2024-02-06,Room
+r027,Reservation mix-up; they gave us a smaller room than booked.,0,2024-02-07,Service
+r028,Local bakery partnership meant excellent pastries at breakfast.,2,2024-02-08,Food
+r029,Neighborhood felt unsafe after dark; few restaurants walking distance.,0,2024-02-09,Location
+r030,Decent value. Would consider again if price stays competitive.,1,2024-02-10,Room
+r031,Exceptional soundproofing; slept through city noise.,2,2024-02-11,Room
+r032,Valet damaged our bumper and denied responsibility.,0,2024-02-12,Service
+r033,Sushi night at the hotel restaurant exceeded expectations.,2,2024-02-13,Food
+r034,Far from downtown; long taxi rides every day.,0,2024-02-14,Location
+r035,Met our needs for a conference. Busy but organized.,1,2024-02-15,Service
+r036,Luxurious linens and blackout curtains. Felt like a five-star bed.,2,2024-02-16,Room
+r037,Front desk gave wrong directions twice; wasted an afternoon.,0,2024-02-17,Service
+r038,Room temperature controls did not work; room was stuffy.,0,2024-02-18,Room
+r039,Scenic harbor view from our balcony. Photos do not do it justice.,2,2024-02-19,Location
+r040,Continental breakfast only; hot options cost extra.,1,2024-02-20,Food
+r041,Child-friendly pool and lifeguard on duty. Kids loved it.,2,2024-02-21,Room
+r042,Billing error on checkout; took thirty minutes to resolve.,0,2024-02-22,Service
+r043,Authentic local dishes at the cafe; staff explained the menu.,2,2024-02-23,Food
+r044,Quiet residential area; peaceful but Uber needed for nightlife.,1,2024-02-24,Location
+r045,Standard business hotel. Reliable WiFi and desk space.,1,2024-02-25,Room
+r046,Housekeeping left chocolates and a handwritten note.,2,2024-02-26,Service
+r047,Stale smell in the hallway; carpet needs replacement.,0,2024-02-27,Room
+r048,Brunch lineup on Sunday was impressive and worth the wait.,2,2024-02-28,Food
+r049,Construction next door started at seven a.m. Hotel did not warn us.,0,2024-03-01,Location
+r050,Perfectly fine for an overnight layover near the terminal.,1,2024-03-02,Location

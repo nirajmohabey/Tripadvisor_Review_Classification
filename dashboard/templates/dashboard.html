@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Review Intelligence System</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='dashboard.css') }}" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <h1>Review Intelligence System</h1>
+      <p class="tagline">End-to-end NLP: batch reviews → models → evaluation → aggregated insights</p>
+      {% if has_run %}
+      <p class="meta">Latest run <code>{{ manifest.run_id }}</code> · rows {{ manifest.n_rows_after_preprocess }} · best model <strong>{{ manifest.best_model }}</strong></p>
+      {% else %}
+      <p class="warn">No run yet. From repo root: <code>python cli.py train</code> then refresh.</p>
+      {% endif %}
+    </div>
+  </header>
+
+  {% if has_run %}
+  <main class="wrap">
+    <section class="panel">
+      <h2>Model comparison (validation &amp; test)</h2>
+      <div class="grid two">
+        <div>
+          <h3>Validation F1 (weighted)</h3>
+          <table>
+            <thead><tr><th>Model</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th></tr></thead>
+            <tbody>
+            {% for row in comparison.validation %}
+              <tr class="{% if row.model == comparison.selected_model %}best{% endif %}">
+                <td>{{ row.model }}</td>
+                <td>{{ "%.3f"|format(row.accuracy) }}</td>
+                <td>{{ "%.3f"|format(row.precision_weighted) }}</td>
+                <td>{{ "%.3f"|format(row.recall_weighted) }}</td>
+                <td>{{ "%.3f"|format(row.f1_weighted) }}</td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div>
+          <h3>Test F1 (weighted)</h3>
+          <table>
+            <thead><tr><th>Model</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th></tr></thead>
+            <tbody>
+            {% for row in comparison.test %}
+              <tr class="{% if row.model == comparison.selected_model %}best{% endif %}">
+                <td>{{ row.model }}</td>
+                <td>{{ "%.3f"|format(row.accuracy) }}</td>
+                <td>{{ "%.3f"|format(row.precision_weighted) }}</td>
+                <td>{{ "%.3f"|format(row.recall_weighted) }}</td>
+                <td>{{ "%.3f"|format(row.f1_weighted) }}</td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <p class="note">Selected for insights: <strong>{{ comparison.selected_model }}</strong> by highest validation {{ comparison.selection_metric }}.</p>
+    </section>
+
+    <section class="panel">
+      <h2>Predicted sentiment distribution</h2>
+      <div class="chart-box">
+        <canvas id="distChart" height="120"></canvas>
+      </div>
+    </section>
+
+    <section class="panel grid two">
+      <div>
+        <h2>Keyword explanations (logistic coefficients)</h2>
+        <p class="small">Top weighted n-gram features per class from the selected linear model.</p>
+        {% for sentiment, terms in insights.keyword_explanations_logistic.items() %}
+        <h3>{{ sentiment }}</h3>
+        <ul class="terms">
+          {% for t in terms[:12] %}
+          <li><span class="term">{{ t.term }}</span> <span class="coef">{{ "%.4f"|format(t.coefficient) }}</span></li>
+          {% endfor %}
+        </ul>
+        {% endfor %}
+      </div>
+      <div>
+        <h2>Frequency &amp; n-grams</h2>
+        <h3>Predicted positive — top bigrams / trigrams</h3>
+        <ul class="terms compact">
+          {% for g in insights.ngrams_predicted_positive[:10] %}
+          <li>{{ g.ngram }} <span class="muted">({{ g.count }})</span></li>
+          {% endfor %}
+        </ul>
+        <h3>Predicted negative — top bigrams / trigrams</h3>
+        <ul class="terms compact">
+          {% for g in insights.ngrams_predicted_negative[:10] %}
+          <li>{{ g.ngram }} <span class="muted">({{ g.count }})</span></li>
+          {% endfor %}
+        </ul>
+        <h3>Dataset — overall bigrams</h3>
+        <ul class="terms compact">
+          {% for g in insights.overall_top_bigrams[:10] %}
+          <li>{{ g.ngram }} <span class="muted">({{ g.count }})</span></li>
+          {% endfor %}
+        </ul>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Aggregation</h2>
+      {% if aggregation.monthly_sentiment_rates %}
+      <h3>Monthly sentiment rates</h3>
+      <table>
+        <thead><tr><th>Month</th><th>N</th><th>Pos rate</th><th>Neu rate</th><th>Neg rate</th></tr></thead>
+        <tbody>
+          {% for m in aggregation.monthly_sentiment_rates %}
+          <tr>
+            <td>{{ m.month }}</td>
+            <td>{{ m.n_reviews }}</td>
+            <td>{{ "%.1f"|format(m.positive_rate * 100) }}%</td>
+            <td>{{ "%.1f"|format(m.neutral_rate * 100) }}%</td>
+            <td>{{ "%.1f"|format(m.negative_rate * 100) }}%</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+      {% if aggregation.category_summary %}
+      <h3>Category summary</h3>
+      <table>
+        <thead><tr><th>Category</th><th>Reviews</th><th>Pos rate</th><th>Neg rate</th></tr></thead>
+        <tbody>
+          {% for c in aggregation.category_summary %}
+          <tr>
+            <td>{{ c.category }}</td>
+            <td>{{ c.n_reviews }}</td>
+            <td>{{ "%.1f"|format(c.positive_rate * 100) }}%</td>
+            <td>{{ "%.1f"|format(c.negative_rate * 100) }}%</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+    </section>
+
+    <section class="panel decisions">
+      <h2>Decision-support signals</h2>
+      <p class="small">Transparent rules over aggregates (not black-box).</p>
+      <ul>
+        {% for r in decisions.recommendations %}
+        <li class="sev-{{ r.severity }}"><strong>{{ r.area }}</strong> — {{ r.message }}</li>
+        {% else %}
+        <li class="muted">No strong signals triggered for this dataset.</li>
+        {% endfor %}
+      </ul>
+    </section>
+  </main>
+
+  <script>
+    const counts = {{ insights.sentiment_distribution.counts | tojson }};
+    const labels = Object.keys(counts);
+    const data = Object.values(counts);
+    const ctx = document.getElementById('distChart');
+    new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [{
+          label: 'Review count (predicted)',
+          data,
+          backgroundColor: ['#c94c4c', '#8a8a8a', '#2d8a6e'],
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+      }
+    });
+  </script>
+  {% endif %}
+</body>
+</html>
