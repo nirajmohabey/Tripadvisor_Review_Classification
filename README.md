@@ -1,12 +1,8 @@
-# Review Intelligence System
+# Tripadvisor review analysis
 
-**End-to-end NLP pipeline** that turns **review datasets** into **sentiment signals**, **model benchmarks**, and **aggregated, decision-ready insights**—not a single-text toy demo.
+Train and compare sentiment classifiers on review text. The reports show changes by time and category, with keywords that help explain the results.
 
-| In 10 seconds | |
-|---------------|---|
-| **Problem** | Operations and product teams need **structured insight** from large volumes of review text, not one-off classifications. |
-| **What this does** | Ingests CSV → cleans text → trains **two** models → evaluates on held-out data → scores the full corpus → extracts keywords & n-grams → aggregates by **time** and **category** → surfaces **rule-based recommendations**. |
-| **How to run** | `pip install -r requirements.txt` → `python cli.py train` → `python cli.py serve` → open `http://127.0.0.1:8000` |
+To run the local API, install `requirements.txt`, run `python cli.py train`, then `python cli.py serve`. Open `http://127.0.0.1:8000`.
 
 ---
 
