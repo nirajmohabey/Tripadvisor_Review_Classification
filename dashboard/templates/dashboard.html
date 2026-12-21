@@ -15,7 +15,7 @@
       {% if has_run %}
       <p class="meta">Latest run <code>{{ manifest.run_id }}</code> · rows {{ manifest.n_rows_after_preprocess }} · best model <strong>{{ manifest.best_model }}</strong></p>
       {% else %}
-      <p class="warn">No run yet. From repo root: <code>python cli.py train</code> then refresh.</p>
+      <p class="warn">No run yet. From repo root: <code>python cli.py train --publish</code> then refresh.</p>
       {% endif %}
     </div>
   </header>

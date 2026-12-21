@@ -2,7 +2,7 @@
 
 Train and compare sentiment classifiers on review text. The reports show changes by time and category, with keywords that help explain the results.
 
-To run the local API, install `requirements.txt`, run `python cli.py train`, then `python cli.py serve`. Open `http://127.0.0.1:8000`.
+To run the local API, install `requirements.txt`, run `python cli.py train --publish`, then `python cli.py serve`. Open `http://127.0.0.1:8000`.
 
 ---
 
@@ -97,9 +97,9 @@ With the bundled `data/sample_reviews.csv` (50 rows), **validation and test sets
 pip install -r requirements.txt
 
 # Full pipeline: ingest → train both models → evaluate → insights → write outputs/
-python cli.py train
+python cli.py train --publish
 
-# Custom dataset
+# Custom dataset, separate from the published dashboard
 python cli.py train --dataset path/to/reviews.csv
 
 # API + dashboard (after at least one train)
@@ -107,12 +107,18 @@ python cli.py serve
 # → http://127.0.0.1:8000
 ```
 
-**API (selected):**
+### Operator access and limits
+
+The local dashboard permits read-only access from loopback. To enable API training, provision one random `REVIEW_OPERATOR_TOKEN` of at least 32 characters in the server environment. Keep it out of the dashboard and send it in the `Authorization: Bearer <token>` header from a trusted operator client. For network serving, set `REVIEW_PUBLIC_ORIGIN` to the exact HTTPS origin, including any nonstandard port. Use a TLS proxy that preserves the Host header. All network requests require the bearer token. Browser requests must match the configured origin.
+
+A single API worker accepts one training request at a time and six per hour for the operator. A filesystem lock serializes training across processes. The worker accepts UTF-8 CSV only, with at most 2 MiB of data, 10,000 rows, 32 columns, 8,192 characters per field and 256 categories. Compressed inputs are unsupported. Uploads use temporary files. The subprocess has 60 CPU seconds, 90 elapsed seconds, 2 GiB of memory and a 16 MiB file limit. Runs are limited to 64 MiB each. Archive old runs before reaching 20 runs or 512 MiB under `outputs/`. Keep the currently published run in place.
+
+### API
 
 - `GET /api/health`
 - `GET /api/latest/run` — manifest
 - `GET /api/latest/insights` | `comparison` | `aggregation` | `decisions`
-- `POST /api/jobs/train` — multipart file field `file` optional; default uses config sample path
+- `POST /api/jobs/train` accepts a multipart CSV in the `file` field. An empty body uses the configured sample. Pass `?publish=true` only when a successful run should replace the dashboard selection.
 
 **Tests:**
 
@@ -134,7 +140,9 @@ After `train`, see `outputs/runs/<run_id>/`:
 - `decisions.json` — recommendation objects  
 - `predictions.csv` — per-row labels + predicted sentiment  
 
-`models/*.joblib` + `*.meta.json` are written on each train (gitignored by default).
+Model files and their metadata live under `outputs/runs/<run_id>/models/`. Each run gets a unique directory. Reusing a completed ID fails. A successful run only changes `outputs/latest_run.json` when the operator explicitly requests publication. The marker is replaced atomically.
+
+For spreadsheet safety, the export copy prefixes a single quote to cells and headings that start with a formula character, including after whitespace or control characters. Training uses the original strings. Keep the original dataset when exact text is needed.
 
 ---
 
@@ -144,10 +152,10 @@ After `train`, see `outputs/runs/<run_id>/`:
 - **Small data → noisy metrics** — the sample CSV is for **demonstration**; real benchmarks need thousands+ of labeled rows.
 - **Pickle/joblib** — artifacts are tied to **compatible** scikit-learn versions; pin versions in production.
 - **English stopwords** in some insight paths; multilingual reviews need different tokenization.
-- **No auth / rate limits** on the API — add before any public deployment.
+- This setup supports a single operator and per-worker rate limits. Use shared authentication and quotas if deploying several workers.
 
 ---
 
 ## Migration note
 
-The previous single-file Flask demo and ad-hoc pickles (`NLP_model.pkl`, `Cv.pkl`) are **removed**. This repository is now a **structured system**; train produces fresh artifacts under `models/` and `outputs/`.
+The current training pipeline loads only the models it generated in the same staging directory. Legacy model files remain separate.

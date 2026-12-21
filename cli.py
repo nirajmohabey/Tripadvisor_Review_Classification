@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -17,7 +18,7 @@ def _cmd_train(args: argparse.Namespace) -> int:
     if not cfg.is_file():
         cfg = root / args.config
     ds = Path(args.dataset).resolve() if args.dataset else None
-    manifest = run_training_pipeline(cfg, dataset_path=ds, run_id=args.run_id)
+    manifest = run_training_pipeline(cfg, dataset_path=ds, run_id=args.run_id, publish=args.publish)
     print("Run complete:", manifest["run_id"])
     print("Best model:", manifest["best_model"])
     print("Outputs:", manifest["outputs"])
@@ -28,6 +29,10 @@ def _cmd_serve(args: argparse.Namespace) -> int:
     import uvicorn
 
     host = args.host
+    if host not in {"127.0.0.1", "::1", "localhost"} and (
+        len(os.getenv("REVIEW_OPERATOR_TOKEN", "")) < 32 or not os.getenv("REVIEW_PUBLIC_ORIGIN", "").startswith("https://")
+    ):
+        raise SystemExit("Network serving requires REVIEW_OPERATOR_TOKEN and an HTTPS REVIEW_PUBLIC_ORIGIN")
     port = int(args.port)
     uvicorn.run("api.main:app", host=host, port=port, reload=bool(args.reload))
     return 0
@@ -42,7 +47,8 @@ def main(argv: list[str] | None = None) -> int:
     p_train = sub.add_parser("train", help="Ingest, train models, evaluate, generate insights")
     p_train.add_argument("--config", default="configs/default.yaml", help="Path to YAML config")
     p_train.add_argument("--dataset", default=None, help="CSV path (default: config sample_dataset)")
-    p_train.add_argument("--run-id", default=None, dest="run_id", help="Optional fixed run id (UTC ts default)")
+    p_train.add_argument("--run-id", default=None, dest="run_id", help="Optional unique run ID")
+    p_train.add_argument("--publish", action="store_true", help="Promote the completed run to the dashboard")
     p_train.set_defaults(func=_cmd_train)
 
     p_serve = sub.add_parser("serve", help="Start API + dashboard (uvicorn)")

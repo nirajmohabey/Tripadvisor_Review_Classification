@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import joblib
+from pipeline.artifacts import binary_output, text_output
 import pandas as pd
 from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
@@ -69,7 +70,8 @@ def train_and_save(
     models_dir.mkdir(parents=True, exist_ok=True)
     key = model_cfg["name"]
     model_path = models_dir / f"{key}.joblib"
-    joblib.dump(pipe, model_path)
+    with binary_output(model_path) as stream:
+        joblib.dump(pipe, stream)
 
     meta = {
         "name": key,
@@ -77,7 +79,7 @@ def train_and_save(
         "classifier": model_cfg["classifier"]["type"],
         "n_train": int(len(train_df)),
     }
-    with (models_dir / f"{key}.meta.json").open("w", encoding="utf-8") as f:
+    with text_output(models_dir / f"{key}.meta.json") as f:
         json.dump(meta, f, indent=2)
     return model_path
 

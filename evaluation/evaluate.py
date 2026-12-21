@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from pipeline.artifacts import text_output
 from typing import Any
 
 import numpy as np
@@ -49,6 +50,6 @@ def evaluate_and_write(
             return int(o)
         return o
 
-    with out_path.open("w", encoding="utf-8") as f:
+    with text_output(out_path) as f:
         json.dump(_sanitize(result), f, indent=2)
     return result

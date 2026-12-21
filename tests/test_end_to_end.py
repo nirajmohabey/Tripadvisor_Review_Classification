@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import yaml
 
 import pytest
 
@@ -8,14 +9,22 @@ from pipeline.config_loader import load_config, repo_root
 from pipeline.orchestrator import run_training_pipeline
 
 
-def test_full_pipeline_sample_dataset():
+def test_full_pipeline_sample_dataset(tmp_path):
     root = repo_root()
     cfg = root / "configs" / "default.yaml"
     data = root / "data" / "sample_reviews.csv"
     assert cfg.is_file()
     assert data.is_file()
 
-    manifest = run_training_pipeline(cfg, dataset_path=data, run_id="test_run_e2e")
+    config = load_config(cfg)
+    config["paths"]["outputs_dir"] = str(tmp_path)
+    cfg = tmp_path / "config.yaml"
+    cfg.write_text(yaml.safe_dump(config), encoding="utf-8")
+    manifest = run_training_pipeline(cfg, dataset_path=data, run_id="test_run_e2e", publish=True)
+
+    assert (tmp_path / "latest_run.json").is_file()
+    with pytest.raises(FileExistsError):
+        run_training_pipeline(cfg, dataset_path=data, run_id="test_run_e2e")
 
     assert manifest["best_model"] in ("count_lr", "tfidf_lr")
     run_dir = Path(manifest["outputs"]["comparison"]).parent
