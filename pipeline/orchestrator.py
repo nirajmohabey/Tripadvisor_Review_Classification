@@ -1,17 +1,26 @@
 from __future__ import annotations
 
 import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
+from filelock import FileLock
 
 from decision_engine.recommendations import derive_recommendations
 from evaluation.compare import build_comparison_table, pick_best_model
 from evaluation.evaluate import evaluate_and_write, evaluate_model
 from insights.aggregation import aggregate_by_dimensions
 from insights.engine import generate_insights
+from pipeline.artifacts import MAX_RUN_BYTES, text_output, write_predictions
 from pipeline.config_loader import load_config, repo_root, resolve_path
 from pipeline.ingest import load_reviews_csv
 from pipeline.preprocess import preprocess_frame
@@ -31,8 +40,20 @@ def _json_dump(path: Path, obj: Any) -> None:
             return o
         return str(o)
 
-    with path.open("w", encoding="utf-8") as f:
+    with text_output(path) as f:
         json.dump(_sanitize(obj), f, indent=2)
+
+
+MAX_RUNS = 20
+MAX_STORED_BYTES = 512 * 1024 * 1024
+
+
+class RunCapacity(Exception):
+    pass
+
+
+def _size(path: Path):
+    return sum(p.stat().st_size for p in path.rglob("*") if p.is_file())
 
 
 def run_training_pipeline(
@@ -40,21 +61,62 @@ def run_training_pipeline(
     *,
     dataset_path: str | Path | None = None,
     run_id: str | None = None,
+    publish: bool = False,
+    isolated: bool = False,
 ) -> dict[str, Any]:
-    """
-    Full reproducible job: ingest → preprocess → split → train → evaluate → insights → aggregation.
-    """
-    root = repo_root()
+    """Complete a private run before an explicit atomic publication decision."""
+    config = Path(config_path).resolve()
+    cfg = load_config(config)
+    data = Path(dataset_path).resolve() if dataset_path else resolve_path(cfg, "sample_dataset")
+    base = resolve_path(cfg, "outputs_dir")
+    runs = base / "runs"
+    runs.mkdir(parents=True, exist_ok=True)
+    rid = run_id or uuid.uuid4().hex
+    if not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", rid):
+        raise ValueError("Invalid run ID")
+
+    final = runs / rid
+    with FileLock(str(base / ".training.lock"), timeout=0):
+        if final.exists():
+            raise FileExistsError("A completed run cannot be replaced")
+        if (sum(p.is_dir() for p in runs.iterdir()) >= MAX_RUNS
+                or _size(base) + MAX_RUN_BYTES > MAX_STORED_BYTES
+                or shutil.disk_usage(base).free < 2 * MAX_RUN_BYTES):
+            raise RunCapacity("Archive old runs before training")
+        with tempfile.TemporaryDirectory(prefix=".stage-", dir=base) as scratch:
+            stage = Path(scratch) / "run"
+            stage.mkdir()
+            if isolated:
+                env = {k: v for k, v in os.environ.items() if k != "REVIEW_OPERATOR_TOKEN"}
+                for variable in ("OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "OMP_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
+                    env[variable] = "1"
+                result = subprocess.run(
+                    [sys.executable, "-m", "pipeline.worker", str(config), str(data), str(stage), str(final)],
+                    cwd=repo_root(), env=env, timeout=90, stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                )
+                if result.returncode == 2:
+                    raise ValueError("Invalid input dataset")
+                if result.returncode:
+                    raise RuntimeError("Training worker could not complete")
+            else:
+                _train(config, data, stage, final)
+            manifest = json.loads((stage / "manifest.json").read_text(encoding="utf-8"))
+            if _size(stage) > MAX_RUN_BYTES:
+                raise RunCapacity("Training output exceeds 64 MiB")
+            stage.rename(final)
+            if publish:
+                marker = Path(scratch) / "latest_run.json"
+                _json_dump(marker, {"run_id": rid, "run_dir": str(final)})
+                os.replace(marker, base / "latest_run.json")
+            return manifest
+
+
+def _train(config_path: Path, data_path: Path, run_dir: Path, final: Path) -> None:
     cfg = load_config(config_path)
     seed = int(cfg["project"]["random_seed"])
-
-    data_path = Path(dataset_path) if dataset_path else resolve_path(cfg, "sample_dataset", base=root)
-    models_dir = resolve_path(cfg, "models_dir", base=root)
-    outputs_base = resolve_path(cfg, "outputs_dir", base=root)
-
-    rid = run_id or datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    run_dir = outputs_base / "runs" / rid
-    run_dir.mkdir(parents=True, exist_ok=True)
+    rid = final.name
+    models_dir = run_dir / "models"
 
     df = load_reviews_csv(data_path, cfg)
     text_col = cfg["ingestion"]["text_column"]
@@ -72,7 +134,7 @@ def run_training_pipeline(
     trained = {}
     for spec in model_specs:
         path = train_and_save(train_df, model_text_col, label_col, spec, models_dir)
-        trained[spec["name"]] = str(path)
+        trained[spec["name"]] = str(final / "models" / path.name)
 
     comparison_val: dict[str, dict[str, Any]] = {}
     comparison_test: dict[str, dict[str, Any]] = {}
@@ -133,7 +195,7 @@ def run_training_pipeline(
         lambda x: cfg["evaluation"]["label_names"].get(int(x), str(x))
     )
     pred_path = run_dir / "predictions.csv"
-    pred_df.to_csv(pred_path, index=False)
+    write_predictions(pred_df, pred_path)
 
     manifest = {
         "run_id": rid,
@@ -147,14 +209,11 @@ def run_training_pipeline(
         "models_trained": trained,
         "best_model": best,
         "outputs": {
-            "comparison": str((run_dir / "comparison.json").resolve()),
-            "insights": str((run_dir / "insights.json").resolve()),
-            "aggregation": str((run_dir / "aggregation.json").resolve()),
-            "decisions": str((run_dir / "decisions.json").resolve()),
-            "predictions": str(pred_path.resolve()),
+            "comparison": str((final / "comparison.json").resolve()),
+            "insights": str((final / "insights.json").resolve()),
+            "aggregation": str((final / "aggregation.json").resolve()),
+            "decisions": str((final / "decisions.json").resolve()),
+            "predictions": str(final / pred_path.name),
         },
     }
     _json_dump(run_dir / "manifest.json", manifest)
-    _json_dump(outputs_base / "latest_run.json", {"run_id": rid, "run_dir": str(run_dir.resolve())})
-
-    return manifest
